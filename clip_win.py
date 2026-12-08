@@ -215,22 +215,26 @@ def _dib_to_png(dib: bytes) -> bytes:
 
     from PIL import Image
     import io
+    # PIL raw 解码的 orientation：1 = 首行是顶行（top-down），-1 = 首行是底行（bottom-up）。
+    # DIB 默认 biHeight>0 为自底向上，因此 bottom-up 要传 -1；传反了整幅图会上下颠倒。
+    orient = 1 if top_down else -1
     try:
         if bpp == 32:
-            im = Image.frombuffer("RGB", (w, abs_h), pixels, "raw", "BGRX", stride, -1 if top_down else 1)
+            im = Image.frombuffer("RGB", (w, abs_h), pixels, "raw", "BGRX", stride, orient)
             # 尝试利用 alpha（仅当大部分像素 alpha 非零时）
             if comp in (0, 3):
                 try:
-                    im_a = Image.frombuffer("RGBA", (w, abs_h), pixels, "raw", "BGRA", stride, -1 if top_down else 1)
-                    alpha = im_a.getchannel("A")
-                    if alpha.getextrema() != (255, 255):
+                    im_a = Image.frombuffer("RGBA", (w, abs_h), pixels, "raw", "BGRA", stride, orient)
+                    lo, hi = im_a.getchannel("A").getextrema()
+                    # alpha 全 0（多数截图工具不填 alpha）= 该当不透明处理，否则整幅图会变透明
+                    if 0 < lo or hi < 255:
                         im = im_a
                 except Exception:
                     pass
         elif bpp == 24:
-            im = Image.frombuffer("RGB", (w, abs_h), pixels, "raw", "BGR", stride, -1 if top_down else 1)
+            im = Image.frombuffer("RGB", (w, abs_h), pixels, "raw", "BGR", stride, orient)
         elif bpp == 16:
-            im = Image.frombuffer("RGB", (w, abs_h), pixels, "raw", "BGR;16", stride, -1 if top_down else 1)
+            im = Image.frombuffer("RGB", (w, abs_h), pixels, "raw", "BGR;16", stride, orient)
         else:
             # 低色深：拼 BMP 交给 PIL
             im = None

@@ -78,6 +78,34 @@ items = st.list_items("image")
 check("图片落盘", len(items) == 1 and os.path.exists(items[0]["image"])
       and os.path.exists(items[0]["thumb"]), items[0]["image"] if items else "")
 
+# ------------------------------------------------------- DIB 行序（防上下翻转）
+# 构造 3x2：第 0 行红、第 1 行蓝，分别以 bottom-up（biHeight=+2）和 top-down（-2）编码，
+# 解码后左上角都必须是红，否则说明 orientation 参数传反了（曾经就是这里把截图翻了个面）。
+import io  # noqa: E402
+import struct  # noqa: E402
+
+from PIL import Image  # noqa: E402
+
+
+def _make_dib(top_down: bool) -> bytes:
+    w, h = 3, 2
+    red, blue = (255, 0, 0), (0, 0, 255)
+    rows = [red, red, red, blue, blue, blue]
+    if not top_down:
+        rows = [blue, blue, blue, red, red, red]
+    hdr = struct.pack("<IiiHHIIiiII", 40, w, -h if top_down else h, 1, 24, 0, w * h * 3, 0, 0, 0, 0)
+    body = b""
+    for y in range(h):
+        line = b"".join(bytes((b, g, r)) for r, g, b in rows[y * 3:(y + 1) * 3])
+        body += line + b"\x00" * ((4 - len(line) % 4) % 4)
+    return hdr + body
+
+
+for label, td in (("bottom-up", False), ("top-down", True)):
+    im = Image.open(io.BytesIO(clip_win._dib_to_png(_make_dib(td)))).convert("RGB")
+    check(f"DIB {label} 不翻转", im.getpixel((0, 0)) == (255, 0, 0)
+          and im.getpixel((0, 1)) == (0, 0, 255), str(im.getpixel((0, 0))))
+
 st.add_files([r"C:\Windows\notepad.exe"], "test")
 check("文件引用", len(st.list_items("files")) == 1)
 

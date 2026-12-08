@@ -12,7 +12,7 @@ from pathlib import Path
 
 APP_NAME = "ClipBoardX"
 APP_TITLE = "ClipBoardX 剪贴板"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 
 DEFAULTS: dict = {
     "hotkey": "win+shift+v",      # 呼出热键
